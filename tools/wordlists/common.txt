@@ -1,0 +1,7 @@
+robots.txt
+sitemap.xml
+favicon.ico
+humans.txt
+security.txt
+.well-known/security.txt
+index.html
