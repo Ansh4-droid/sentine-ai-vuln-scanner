@@ -105,7 +105,7 @@ async def crawl_target(
                                                "Set X-Frame-Options or CSP frame-ancestors."))
             findings.extend(analyze_cors(headers, normalized))
             findings.extend(analyze_database_errors(normalized, body))
-            findings.extend(analyze_reflected_parameters(normalized, body))
+            findings.extend(analyze_reflected_parameters(normalized, body, headers.get("content-type", "")))
             findings.extend(analyze_session_cookie_security(response.headers.get_list("set-cookie"), normalized))
             if scan_type == "api":
                 findings.extend(analyze_api_authentication(normalized, response.status_code, headers))

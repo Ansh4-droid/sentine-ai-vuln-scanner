@@ -297,6 +297,19 @@ def test_passive_reflection_detection_requires_raw_special_value():
     assert analyze_reflected_parameters("https://example.com/?q=%3Csvg%3E", "Search: <svg>")
     assert not analyze_reflected_parameters("https://example.com/?q=hello", "Search: hello")
     assert not analyze_reflected_parameters("https://example.com/?q=%3Csvg%3E", "Search: &lt;svg&gt;")
+    assert not analyze_reflected_parameters(
+        "https://example.com/?q=%3Csvg%3E", "Search: <svg>", "text/plain"
+    )
+    assert not analyze_reflected_parameters(
+        "https://example.com/?q=%3Csvg%3E", "<!-- Search: <svg> -->"
+    )
+    assert not analyze_reflected_parameters(
+        "https://example.com/?q=x%20%3C%20y", "<p>Search term: x < y</p>"
+    )
+    assert analyze_reflected_parameters(
+        "https://example.com/?q=%22%20onfocus%3D%22x",
+        '<input value="x" onfocus="x">',
+    )
 
 
 def test_sql_error_detector_does_not_claim_sql_injection():

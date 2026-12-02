@@ -73,9 +73,28 @@ function Overview() {
     }).then((groups) => setFindings(groups.flatMap((group) => group.findings))).catch(() => undefined);
   }, []);
   const counts = Object.fromEntries(["critical", "high", "medium", "low", "informational"].map((severity) => [severity, findings.filter((item) => item.severity === severity).length]));
+  const severityData = (["critical", "high", "medium", "low", "informational"] as const).map((severity) => ({
+    severity: severity[0].toUpperCase() + severity.slice(1),
+    findings: counts[severity],
+  }));
+  const severityColors = ["#ff706a", "#ffad62", "#e6ca6a", "#6abbd8", "#9aaebe"];
+  const maxSeverityCount = Math.max(1, ...severityData.map((item) => item.findings));
+  const pieSlices = severityData.map((item, index) => ({
+    ...item,
+    color: severityColors[index],
+    percentage: findings.length ? item.findings / findings.length * 100 : 0,
+  }));
+  let pieOffset = 0;
+  const pieGradient = findings.length
+    ? `conic-gradient(${pieSlices.map((slice) => {
+      const start = pieOffset;
+      pieOffset += slice.percentage;
+      return `${slice.color} ${start}% ${pieOffset}%`;
+    }).join(", ")})`
+    : "#172b3d";
   return <div className="page"><div className="page-head"><div><small>Security posture</small><h1>Risk overview</h1></div><span className="scope-note">Authorized scope only</span></div><section className="stat-grid">{[
     ["Total scans", scans.length], ["Total findings", findings.length], ["Critical", counts.critical], ["High", counts.high], ["Medium", counts.medium], ["Low", counts.low],
-  ].map(([label, value]) => <article className="stat-card" key={String(label)}><small>{label}</small><strong>{value}</strong></article>)}</section><section className="dashboard-grid"><article className="panel"><div className="panel-head"><small>Scanner activity</small><h2>Recent scans</h2></div>{scans.slice(0, 6).map((scan) => <div className="row" key={scan.scan_id}><span>{scan.target_url}</span><b className={`status ${scan.status}`}>{scan.status}</b></div>)}</article><article className="panel"><div className="panel-head"><small>Findings</small><h2>Recent vulnerabilities</h2></div>{findings.slice(0, 6).map((finding) => <div className="row" key={finding.finding_id}><Severity value={finding.severity} /><span>{finding.title}</span></div>)}</article></section></div>;
+  ].map(([label, value]) => <article className="stat-card" key={String(label)}><small>{label}</small><strong>{value}</strong></article>)}</section><section className="dashboard-grid"><article className="panel overview-chart"><div className="panel-head"><small>Findings breakdown</small><h2>Vulnerabilities by severity</h2></div><div className="overview-charts"><div className="severity-plot" role="img" aria-label={severityData.map((item) => `${item.severity}: ${item.findings}`).join(", ")}>{severityData.map((item, index) => <div className="severity-column" key={item.severity}><strong>{item.findings}</strong><div className="severity-bar-track"><div className="severity-bar" style={{ height: `${item.findings / maxSeverityCount * 100}%`, backgroundColor: severityColors[index] }} /></div><span>{item.severity}</span></div>)}</div><section className="pie-chart-panel"><div className="panel-head"><small>Distribution</small><h3>Severity split</h3></div><div className="pie-chart-content"><div className="severity-pie" role="img" aria-label={`Findings by severity: ${pieSlices.map((slice) => `${slice.severity} ${slice.findings}`).join(", ")}`} style={{ background: pieGradient }} /><div className="pie-legend">{pieSlices.map((slice) => <div className="pie-legend-row" key={slice.severity}><i style={{ backgroundColor: slice.color }} /><span>{slice.severity}</span><strong>{slice.findings}</strong><small>{slice.percentage.toFixed(0)}%</small></div>)}</div></div></section></div>{findings.length === 0 && <p className="chart-empty">Run a scan to see findings by severity.</p>}</article><article className="panel"><div className="panel-head"><small>Scanner activity</small><h2>Recent scans</h2></div>{scans.slice(0, 6).map((scan) => <div className="row" key={scan.scan_id}><span>{scan.target_url}</span><b className={`status ${scan.status}`}>{scan.status}</b></div>)}{scans.length === 0 && <div className="empty">No scans recorded</div>}</article><article className="panel"><div className="panel-head"><small>Findings</small><h2>Recent vulnerabilities</h2></div>{findings.slice(0, 6).map((finding) => <div className="row" key={finding.finding_id}><Severity value={finding.severity} /><span>{finding.title}</span></div>)}{findings.length === 0 && <div className="empty">No findings recorded</div>}</article></section></div>;
 }
 
 function NewScan({ forcedType }: { forcedType: "web" | "api" }) {

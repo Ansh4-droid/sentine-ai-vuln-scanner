@@ -97,6 +97,29 @@ http://127.0.0.1:8000/docs.
 
 Create an account, add a target, provide an authorization reference, and explicitly acknowledge permission before scanning. Public IP literals and private/reserved DNS results are rejected. Loopback targets require the explicit local-lab checkbox. The crawler uses same-origin GET requests only and limits page count and request rate. Only scan hosts you own or are authorized to assess.
 
+## Manually validating XSS findings in training labs
+
+SentinelAI's XSS-related check is passive: it does not inject test strings, submit forms, or verify JavaScript execution. Use its findings as leads, not proof.
+
+- For DVWA, keep the VM isolated and access it only through a loopback-bound local port. A VM's private IP is not accepted by SentinelAI's target validator. Take a VM snapshot before exercises.
+- For hosted training labs such as Web Security Academy, work only inside a lab instance you have explicitly launched and follow that lab's scope and instructions. Do not point automated scans at shared platform infrastructure.
+- Manually review the lab's intended input and the resulting HTTP response in your browser's developer tools. Check whether the value is rendered as text or interpreted as markup, and record what you observed without assuming that reflection alone proves script execution.
+- Keep a simple record of expected behavior, observed response, and whether you manually confirmed the issue. Treat automated and AI summaries as unverified until reviewed.
+
+Do not use credentials, data, or systems outside the lab, and do not test third-party callback services unless the lab explicitly permits them.
+
+## Local dependency audit and SBOM
+
+The supply-chain integration audits only this repository's Python requirements and npm lockfile. It uses OSV-Scanner to check known dependency advisories and writes CycloneDX 1.6 reports under `.scanner-output/supply-chain/`. It does not scan websites or execute project code.
+
+Install [OSV-Scanner](https://github.com/google/osv-scanner) and place its executable on your `PATH` (or put the Windows executable at `.tools/osv-scanner.exe`), then run from the repository root:
+
+```powershell
+python -m backend.integrations.supply_chain.osv_scanner
+```
+
+The scan queries OSV's vulnerability data using dependency information; it does not upload application source files. The backend requirements file contains version ranges rather than a fully pinned lockfile, so its dependency results may be less precise than the frontend lockfile results.
+
 ## Ollama (optional)
 
 Install and start Ollama locally, pull a model such as `qwen2.5:3b`, then configure `OLLAMA_URL` and `OLLAMA_MODEL` in `.env`. AI requests go only to a loopback Ollama URL. Scanner findings remain available without Ollama.

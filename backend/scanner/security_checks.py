@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from html import unescape
+from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlsplit
 
 
@@ -61,20 +62,52 @@ def analyze_cors(headers: dict[str, str], url: str) -> list[dict]:
     )]
 
 
-def analyze_reflected_parameters(url: str, body: str) -> list[dict]:
-    """Flag only naturally occurring URL values reflected without HTML escaping."""
+def analyze_reflected_parameters(url: str, body: str, content_type: str = "text/html") -> list[dict]:
+    """Flag naturally reflected query values found in HTML markup or script/style content."""
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type not in {"text/html", "application/xhtml+xml"}:
+        return []
+
+    class MarkupContextParser(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=False)
+            self.fragments: list[str] = []
+            self.raw_text_tag: str | None = None
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            start_tag = self.get_starttag_text()
+            if start_tag:
+                self.fragments.append(start_tag)
+            if tag.lower() in {"script", "style"}:
+                self.raw_text_tag = tag.lower()
+
+        def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            start_tag = self.get_starttag_text()
+            if start_tag:
+                self.fragments.append(start_tag)
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag.lower() == self.raw_text_tag:
+                self.raw_text_tag = None
+
+        def handle_data(self, data: str) -> None:
+            if self.raw_text_tag:
+                self.fragments.append(data)
+
+    parser = MarkupContextParser()
+    parser.feed(body)
     findings = []
     parsed = urlsplit(url)
     for name, value in parse_qsl(parsed.query, keep_blank_values=False)[:20]:
         if not value or not any(char in value for char in "<>\"'"):
             continue
-        if value in body and unescape(value) == value:
+        if any(value in fragment for fragment in parser.fragments) and unescape(value) == value:
             findings.append(_finding(
                 "Potentially unsafe URL parameter reflection",
                 "Injection",
                 "low",
                 "low",
-                f"Query parameter {name[:80]!r} containing HTML-significant characters appeared unescaped in the response. "
+                f"Query parameter {name[:80]!r} appeared unescaped in parsed HTML markup. "
                 "No test payload was sent; manual browser-context verification is required.",
                 "Encode untrusted values for their output context and use safe templating APIs.",
                 url,
