@@ -4,13 +4,13 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
-      SECRET_KEY: ${SECRET_KEY:-replace-this-secret-before-deploying}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY to a strong value}
       DATABASE_URL: sqlite:////app/backend/instance/sentinel.db
       CORS_ORIGINS: http://localhost,http://127.0.0.1
     volumes:
       - scanner-data:/app/backend/instance
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:
@@ -19,7 +19,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "80:80"
+      - "127.0.0.1:8080:80"
 
 volumes:
   scanner-data:

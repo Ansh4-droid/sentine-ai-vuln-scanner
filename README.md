@@ -16,31 +16,82 @@ The scanner does not inject XSS/SQL payloads, submit forms, brute force credenti
 
 The Vulnerabilities page maps findings and reports coverage against the [OWASP Top 10:2025](https://top10.owasp.org/2025/). Coverage is limited to the passive checks implemented by SentinelAI; categories marked “Not assessed” are not tested, and no clean result guarantees the absence of vulnerabilities.
 
-## Run on Windows
+## Quick start (Docker)
 
-Use two PowerShell terminals.
+The easiest way to run SentinelAI after cloning is Docker Compose. Install
+[Docker Desktop](https://www.docker.com/products/docker-desktop/) on Windows or
+macOS, or Docker Engine with the Compose plugin on Linux. From the cloned
+repository directory, run:
 
-### Backend
+Windows PowerShell:
 
 ```powershell
-cd C:\Users\Dell\Projects\ai-vulnerability-scanner
+.\scripts\start.ps1
+```
+
+macOS / Linux:
+
+```sh
+sh scripts/start.sh
+```
+
+The first run creates a local `.env` with a random signing secret, then builds
+and starts the app. Open http://127.0.0.1:8080; API documentation is at
+http://127.0.0.1:8000/docs. Both ports are bound to loopback and are not exposed
+to other computers on your network. Stop the app with Ctrl+C. To stop and
+remove the containers later, run `docker compose down` from the repository
+directory. Scan data is kept in a Docker volume.
+
+## Run from source
+
+For development without Docker, install Python 3.12 and Node.js 20. Run the
+backend and frontend in separate terminals from the cloned
+repository directory.
+
+Windows PowerShell (backend):
+
+```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend\requirements.txt
 Copy-Item .env.example .env
+$env:SECRET_KEY = (python -c "import secrets; print(secrets.token_urlsafe(48))")
+Set-Location backend
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+macOS / Linux (backend):
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+cp .env.example .env
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
 cd backend
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### Frontend
+In another terminal, from the repository directory, run:
+
+Windows PowerShell:
 
 ```powershell
-cd C:\Users\Dell\Projects\ai-vulnerability-scanner\frontend
-npm.cmd install
-npm.cmd run dev -- --host 127.0.0.1
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Open http://127.0.0.1:5173. API documentation is at http://127.0.0.1:8000/docs.
+macOS / Linux:
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173. API documentation is at
+http://127.0.0.1:8000/docs.
 
 ## Authorization and local labs
 
@@ -53,22 +104,24 @@ Install and start Ollama locally, pull a model such as `qwen2.5:3b`, then config
 ## Tests and build
 
 ```powershell
-cd C:\Users\Dell\Projects\ai-vulnerability-scanner
 python -m pytest
-cd frontend
-npm.cmd exec tsc -- --noEmit
+Push-Location frontend
+npm.cmd run typecheck
 npm.cmd run build
+Pop-Location
 ```
 
 ## Docker
 
-Set a strong `SECRET_KEY` environment variable, then from the repository root run:
+The start scripts create a random local `SECRET_KEY` automatically. To start
+Compose manually, copy `.env.example` to `.env` and set `SECRET_KEY` to a
+random value before running:
 
 ```powershell
 docker compose up --build
 ```
 
-The UI is exposed on port 80 and the API on port 8000.
+The UI is available at http://127.0.0.1:8080 and the API on port 8000.
 
 ## Limitations
 
